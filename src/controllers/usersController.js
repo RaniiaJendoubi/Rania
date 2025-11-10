@@ -22,7 +22,8 @@ const registerUser = asyncHandler(async (req, res) => {
     const user = await User.create({
         nom,
         email,
-        password: hashedPassword
+        password: hashedPassword,
+        role: req.body.role || 'user' // Par défaut, le rôle est 'user'
     });
 
     if (user) {
@@ -66,8 +67,96 @@ const generateToken = (id) => {
     });
 };
 
+
+
+//  Mettre à jour un utilisateur
+const updateUser = asyncHandler(async (req, res) => {
+    const user = await User.findById(req.params.id);
+
+    if (!user) {
+        res.status(404);
+        throw new Error('Utilisateur non trouvé');
+    }
+    if (req.user.id !== user.id && req.user.role !== 'admin') {
+        res.status(403);
+        throw new Error('Action non autorisée');
+    }
+
+
+    // Mettre à jour seulement les champs fournis
+    user.nom = req.body.nom || user.nom;
+    user.email = req.body.email || user.email;
+
+    // Seul un admin peut changer le rôle
+    if (req.user.role === 'admin' && req.body.role) {
+        user.role = req.body.role;
+    }
+
+    const updatedUser = await user.save();
+    const { password, ...userWithoutPassword } = updatedUser.toObject();
+    res.json(userWithoutPassword);
+});
+
+// : Supprimer un utilisateur
+const deleteUser = asyncHandler(async (req, res) => {
+    //chercher l'utilisateur par ID 
+    const user = await User.findById(req.params.id);
+
+    if (!user) {
+        res.status(404);
+        throw new Error('Utilisateur non trouvé');
+    }
+
+    // Sécurité : seul l’utilisateur lui-même ou un admin peut supprimer
+    if (req.user.id !== user.id && req.user.role !== 'admin') {
+        res.status(403);
+        throw new Error('Action non autorisée');
+    }
+    const userDeleted = await User.findByIdAndDelete(req.params.id);
+
+    if (!userDeleted) {
+        return res.status(404).json({ message: 'Utilisateur non trouvé ou déjà supprimé' });
+    }
+
+    res.json({ message: 'Utilisateur supprimé avec succès' });
+});
+
+// Récupérer le profil d’un utilisateur par ID
+const getUserById = asyncHandler(async (req, res) => {
+    const user = await User.findById(req.params.id).select('-password'); // ne pas renvoyer le mot de passe
+
+    if (!user) {
+        res.status(404);
+        throw new Error('Utilisateur non trouvé');
+    }
+
+    // Sécurité : seul l’utilisateur ou un admin peut voir
+    if (req.user.id !== user.id && req.user.role !== 'admin') {
+        res.status(403);
+        throw new Error('Action non autorisée');
+    }
+
+    res.json(user);
+});
+
+// Récupérer tous les utilisateurs (admin uniquement)
+const getAllUsers = asyncHandler(async (req, res) => {
+    if (req.user.role !== 'admin') {
+        res.status(403);
+        throw new Error('Action non autorisée');
+    }
+
+    const users = await User.find().select('-password');
+    res.json(users);
+});
+
+
 // Exporter les fonctions pour les utiliser dans les routes
 module.exports = {
     registerUser,
-    loginUser
-};
+    loginUser,
+    updateUser,
+    deleteUser,
+    getUserById,
+    getAllUsers
+};  

@@ -28,13 +28,10 @@ const protect = asyncHandler(async (req, res, next) => {
             res.status(401);
             throw new Error('Non autorisé, token invalide');
         }
-    }
-
-    if (!token) {
-        console.log('Aucun token trouvé');
+    } else {
         res.status(401);
         throw new Error('Non autorisé, token manquant');
     }
-});
 
-module.exports = protect;
+});
+module.exports = protect; 
